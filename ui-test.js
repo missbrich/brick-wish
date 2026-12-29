@@ -27,7 +27,7 @@ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/60
   await at(p,'welcome');await s('18-welcome');
   // an old "Not now", from when the tip was the first screen, doesn't hide the pop-up
   await p.evaluate(()=>localStorage.setItem('brick-wish',JSON.stringify({lang:document.documentElement.lang,kids:[],skip:true})));await p.reload();await p.waitForSelector('h1');
-  await act(p,'start');await p.waitForSelector('#home[open]');await s('14-home');await act(p,'skip');await at(p,'setup');assert(await p.isDisabled('.need'));await act(p,'pet','[data-i="4"]');await p.fill('#nick','<b>Zo&');await act(p,'age','[data-a="5"]');await s('09-setup');
+  await act(p,'start');await p.waitForSelector('#home[open]');await s('14-home');await act(p,'skip');await at(p,'setup');assert(await p.isDisabled('.need'));await act(p,'pet','[data-i="4"]');await p.fill('#nick','<b>Zo&');await act(p,'age','[data-a="5"]');assert.equal(await p.locator('.card').count(),0);await s('09-setup');
   assert.equal(await p.inputValue('#nick'),'<b>Zo&');await act(p,'go','[data-to=levels]');await at(p,'levels');assert.equal(await p.getAttribute('[data-l="4"]','aria-pressed'),'true');await s('10-levels');
   await act(p,'create');await at(p,'ready');await s('12-ready');await act(p,'go','[data-to=main]');await at(p,'main');assert.equal(await p.locator('.tile').count(),2);await s('01-main');
   await act(p,'say');assert.equal((await p.evaluate(()=>said))[0][0],t('en-CA','fr-CA'));
@@ -62,7 +62,7 @@ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/60
   // profile
   await act(p,'go','[data-to=who]');await at(p,'who');await s('17-who');await p.click('.tile');await at(p,'main');await act(p,'settings');await at(p,'settings');await s('19-settings');await act(p,'home');await p.waitForSelector('#home[open]');await s('14b-home');await p.click('#home [data-act=copy]');await p.waitForFunction(()=>document.querySelector('#copied').textContent);
   // the new icon opens an empty app: the copy brings everything over
-  const i=await open({userAgent:IOS}),moved=await p.evaluate(()=>clip);await i.evaluate(()=>Object.defineProperty(navigator,'standalone',{value:true}));await act(i,'start');await at(i,'setup');await act(i,'go','[data-to=backup]');await i.fill('#paste',moved);await i.click('form .btn');await at(i,'who');assert.deepEqual((await data(i)).kids,(await data(p)).kids);await i.context().close();
+  const i=await open({userAgent:IOS}),moved=await p.evaluate(()=>clip);await i.evaluate(()=>Object.defineProperty(navigator,'standalone',{value:true}));await act(i,'start');await at(i,'setup');assert.equal(await i.locator('.card').count(),1);await look(i,tag+'-09b-newapp');await act(i,'go','[data-to=backup]');await i.fill('#paste',moved);await i.click('form .btn');await at(i,'who');assert.deepEqual((await data(i)).kids,(await data(p)).kids);await i.context().close();
   await act(p,'skip');await at(p,'settings');await act(p,'edit');await at(p,'profile');await act(p,'level','[data-l="6"]');await s('13-profile');await act(p,'update');await at(p,'settings');assert.deepEqual((await data(p)).kids[0].on.sort(),[4,6]);
   // backup: copy, damage, restore twice-tapped on this phone, once on a new one
   await act(p,'go','[data-to=backup]');await at(p,'backup');await act(p,'copy');await p.waitForFunction(()=>document.querySelector('[role=status]').textContent);const copy=await p.evaluate(()=>clip);await s('15-backup');
