@@ -209,12 +209,9 @@ addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#tray'))re
 
 function make3D(){
  const V=THREE.Vector3,P=.4,cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});
- R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
  const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,200);
  scene.add(new THREE.HemisphereLight(0xffffff,0xb8a68a,.72));
- const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(-4,26,16);sun.target.position.set(5,0,2);sun.castShadow=true;
- sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60});sun.shadow.bias=-.002;scene.add(sun,sun.target);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMaterial({opacity:.2}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(-4,26,16);sun.target.position.set(5,0,2);scene.add(sun,sun.target);
  const HOT=new THREE.MeshBasicMaterial({color:0xff5a1f,side:THREE.BackSide});
  // Prism: profile in (u = downhill, v = up), extruded across the width.
  function prism(prof,wide){
@@ -227,12 +224,12 @@ function make3D(){
  function brick(p){
   const G=new THREE.Group(),T=p.T,H=T.h*P,mat=new THREE.MeshLambertMaterial({color:COL[p.c]}),line=new THREE.LineBasicMaterial({color:0x2b3440});
   const e=.02;let body;
-  const add=(geo,m)=>{const o=new THREE.Mesh(geo,m||mat);o.castShadow=o.receiveShadow=true;G.add(o);return o};
+  const add=(geo,m)=>{const o=new THREE.Mesh(geo,m||mat);G.add(o);return o};
   const stud=(x,y,h)=>{const o=add(cyl);o.position.set(x+.5,h+.1,y+.5);const r=new THREE.LineSegments(new THREE.EdgesGeometry(cyl,40),line);r.position.copy(o.position);G.add(r)};
   if(T.s==='eye'){
    const s=p.f==='-y'?-1:1,y=s<0?0:1,put=(r,t,c,off)=>{const o=add(new THREE.CylinderGeometry(r,r,t,28),new THREE.MeshLambertMaterial({color:c}));o.rotation.x=Math.PI/2;o.position.set(.5,.6,y+s*off);return o};
    put(.5,.2,0xffffff,.1);put(.29,.04,0x101820,.21);const w=put(.09,.04,0xffffff,.24);w.position.y+=.12;w.position.x-=.08;
-   const h=put(.58,.24,0,.1);h.material=HOT;h.castShadow=false;G.hull=h;return G;
+   const h=put(.58,.24,0,.1);h.material=HOT;G.hull=h;return G;
   }
   if(T.s==='slope'||T.s==='thin'){
    const alongX=p.f[1]==='x',D=alongX?p.w:p.d,W=alongX?p.d:p.w,top=T.s==='slope'?1:.06;
@@ -266,19 +263,18 @@ function make3D(){
   const s=Math.max(mx/W,my/H)*pad/zoom;cam.left=-s*W;cam.right=s*W;cam.top=s*H;cam.bottom=-s*H;cam.updateProjectionMatrix();
  }
  // piece pictures for the tray
- floor.visible=false;put(KINDS.map(k=>({k,T:TYPES[k],x:0,y:0,z:0,w:TYPES[k].w,d:TYPES[k].d,f:'+y',c:'light'})));objs.forEach(o=>o.visible=false);R.setSize(174,138,false);R.setPixelRatio(1);R.shadowMap.enabled=false;
+ put(KINDS.map(k=>({k,T:TYPES[k],x:0,y:0,z:0,w:TYPES[k].w,d:TYPES[k].d,f:'+y',c:'light'})));objs.forEach(o=>o.visible=false);R.setSize(174,138,false);R.setPixelRatio(1);
  for(const k in TYPES){const o=objs.find(o=>o.userData.p.k===k);o.visible=true;o.hull.visible=false;if(k==='eye'||k==='lamp')az=o.userData.p.f==='-y'?Math.PI-.7:-.7;frame([o.userData.p],174,138,1.12);R.render(scene,cam);thumbs[k]=cv.toDataURL();o.visible=false;az=HOME[0]}
- R.shadowMap.enabled=true;floor.visible=true;put(parts);
+ put(parts);
  let W=0,H=0;
  function size(){W=cv.parentNode.clientWidth;H=cv.parentNode.clientHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setSize(W,H,false);draw()}
  
  function draw(now){
   raf=0;const s=STEPS[step-1],k=calm.matches||!t0?1:Math.min(1,((now||performance.now())-t0)/750);
   if(!W||!H)return;
-  const all=parts,vis=all.filter(shown);let low=0;if(s&&s.g)low=Math.min(...vis.map(p=>p.z))*P;floor.position.y=low;
+  const all=parts;
   for(const o of objs){const p=o.userData.p,on=shown(p),nw=fresh(p);o.visible=on;o.hull.visible=nw;o.position.copy(o.userData.home);
    if(on&&nw&&k<1){const m=s.a?0:p.j/p.n*.5,q=Math.max(0,Math.min(1,(k-m)/.5)),r=(1-q)**2*3;if(p.k==='eye')o.position.z+=(p.f==='-y'?-1:1)*r;else o.position.y+=r}}
-  
   frame(s&&s.g?all.filter(p=>p.g===s.g):all,W,H,s&&s.g?1.7:1.01);R.render(scene,cam);
   if(k<1)raf=requestAnimationFrame(draw);
  }
