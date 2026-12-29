@@ -9,13 +9,13 @@ const LIB=Object.fromEntries(BUILDS.map(b=>[b.id,b]));
 /* ---- saved data ---- */
 // kids: {id, nick, pet, age, on: levels}. sets: {num, name, n, duplo, img, parts: [[piece, colour, count, name, plain piece]], lost: {'piece|colour': n}}.
 // hist: finished builds. notes: what a child saw instead. play: where each child is in each build.
-const blank=()=>({v:1,lang:/^fr/i.test(navigator.language||'')?'fr':'en',kids:[],kid:null,sets:[],hist:[],notes:[],play:{},skip:false});
+const blank=()=>({v:1,lang:/^fr/i.test(navigator.language||'')?'fr':'en',kids:[],kid:null,sets:[],hist:[],notes:[],play:{},tipSeen:false});
 const int=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max,str=(t,max)=>typeof t==='string'?t.slice(0,max):'';
 const tally=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).filter(([k,n])=>k in TYPES&&int(n,999)));
 // Used for the phone's own data and for a pasted copy, so nothing odd gets in.
 function tidy(d){
  const s=blank(),list=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==='object'):[];if(!d||typeof d!=='object')return s;
- if(d.lang==='en'||d.lang==='fr')s.lang=d.lang;s.skip=!!d.skip;
+ if(d.lang==='en'||d.lang==='fr')s.lang=d.lang;s.tipSeen=!!d.tipSeen;
  s.kids=list(d.kids).filter(k=>/^\w{1,20}$/.test(k.id)&&str(k.nick,16).trim()&&AGES.includes(k.age)).map(k=>{
   const on=LEVELS.filter(l=>Array.isArray(k.on)&&k.on.includes(l));return{id:k.id,nick:str(k.nick,16).trim(),pet:int(k.pet,5)?k.pet:0,age:k.age,on:k.age<3?[1.5]:on.length?on:suggest(k.age)}});
  const kid=id=>s.kids.some(k=>k.id===id);s.kid=kid(d.kid)?d.kid:null;
@@ -242,13 +242,13 @@ const again=b=>{S.play[S.kid+'/'+b.id]=undefined;delete S.play[S.kid+'/'+b.id]};
 const ACT={
  go:d=>go(d.to),reset:()=>view.reset(),lang(){S.lang=L('fr','en');save();note='';hush();render('.lang')},
  say(){if(speechSynthesis.speaking)return hush();const u=new SpeechSynthesisUtterance(say.replace(/(\d+)×(\d+)/g,L('$1 by $2','$1 sur $2')).replace(/×/g,''));u.lang=L('en-CA','fr-CA');const v=speechSynthesis.getVoices(),x=v.find(a=>a.lang.replace('_','-')===u.lang)||v.find(a=>a.lang.startsWith(S.lang));if(x)u.voice=x;u.rate=.9;speechSynthesis.speak(u)},
- skip(){S.skip=true;save();homeShut()},async add(){const i=installer;installer=null;S.skip=true;save();homeShut();await i.prompt()},home(){homePop(true)},
+ skip(){S.tipSeen=true;save();homeShut()},async add(){const i=installer;installer=null;S.tipSeen=true;save();homeShut();await i.prompt()},home(){homePop(true)},
  start:()=>go(S.kids.length?'who':'setup'),kid(d){S.kid=d.id;save();if(location.hash==='#/'+d.to)render();else go(d.to)},newkid(){draft=null;go('setup')},edit(){draft=null;go('profile')},
  pet(d){draft.pet=+d.i;render(`[data-act=pet][data-i="${d.i}"]`)},
  // setup picks the level for the age; the profile page keeps the parent's choices and drops only what is unsafe
  age(d){const a=+d.a;draft.on=draft.id&&a>=3?draft.on:suggest(a);draft.age=a;render(`[data-act=age][data-a="${d.a}"]`)},
  level(d){const l=+d.l;draft.on=draft.on.includes(l)?draft.on.filter(x=>x!==l):[...draft.on,l];render(`[data-act=level][data-l="${d.l}"]`)},
- create(){const k={...draft,nick:draft.nick.trim(),id:Date.now().toString(36)};S.kids.push(k);S.kid=k.id;if(!save()){S.kids.pop();return}draft=null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});go('ready');if(canAdd()&&!S.skip)homePop()},
+ create(){const k={...draft,nick:draft.nick.trim(),id:Date.now().toString(36)};S.kids.push(k);S.kid=k.id;if(!save()){S.kids.pop();return}draft=null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});go('ready');if(canAdd()&&!S.tipSeen)homePop()},
  update(){Object.assign(me(),draft,{nick:draft.nick.trim()});save();draft=null;go('saved')},
  open:d=>go('preview/'+d.id),again(d){again(LIB[d.id]);save();if(allowed(LIB[d.id]))go('find/'+d.id);else toast(L('This build is not in this child’s levels any more.','Ce modèle n’est plus dans les niveaux de cet enfant.'))},
  build(){const b=cur();go((play(b.id).step?'build/':'find/')+b.id)},
@@ -286,7 +286,7 @@ async function restore(t){
  if(sure!=='restore'&&(S.kids.length||S.sets.length)){sure='restore';return ''}
  try{for(const s of d.sets){const [x]=(await lookup(s.num)).filter(y=>y.num===s.num);if(!x)continue;const lost=s.lost;Object.assign(s,x);delete s.year;s.lost=Object.fromEntries(x.parts.map(q=>[q[0]+'|'+q[1],q[2]]).filter(([k])=>lost[k]).map(([k,q])=>[k,Math.min(q,lost[k])]))}}
  catch(e){return L('The set lists could not load. Check the internet and try again. Nothing was changed.','Les listes n’ont pas pu charger. Vérifie Internet et réessaie. Rien n’a changé.')}
- const gone=d.sets.filter(s=>!s.parts.length).map(label);d.sets=d.sets.filter(s=>s.parts.length);d.skip=S.skip;
+ const gone=d.sets.filter(s=>!s.parts.length).map(label);d.sets=d.sets.filter(s=>s.parts.length);d.tipSeen=S.tipSeen;
  const old=S;S=d;if(!save()){S=old;return ''}
  paste='';sure='';return gone.length?L(`Restored, except set ${gone.join(', ')}.`,`Restauré, sauf la boîte ${gone.join(', ')}.`):L('Everything is back.','Tout est revenu.');
 }

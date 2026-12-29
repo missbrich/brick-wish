@@ -25,6 +25,8 @@ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/60
  async function family(L,tag,size){
   const fr=tag.startsWith('fr'),t=(e,f)=>fr?f:e,p=await open({userAgent:IOS,locale:fr?'fr-CA':'en-CA',hasTouch:true,...(size?{viewport:size}:{})}),s=n=>look(p,tag+'-'+n);
   await at(p,'welcome');await s('18-welcome');
+  // an old "Not now", from when the tip was the first screen, doesn't hide the pop-up
+  await p.evaluate(()=>localStorage.setItem('brick-wish',JSON.stringify({lang:document.documentElement.lang,kids:[],skip:true})));await p.reload();await p.waitForSelector('h1');
   await act(p,'start');await at(p,'setup');assert(await p.isDisabled('.need'));await act(p,'pet','[data-i="4"]');await p.fill('#nick','<b>Zo&');await act(p,'age','[data-a="5"]');await s('09-setup');
   assert.equal(await p.inputValue('#nick'),'<b>Zo&');await act(p,'go','[data-to=levels]');await at(p,'levels');assert.equal(await p.getAttribute('[data-l="4"]','aria-pressed'),'true');await s('10-levels');
   await act(p,'create');await p.waitForSelector('#home[open]');await s('14-home');
