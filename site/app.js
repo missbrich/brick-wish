@@ -123,10 +123,6 @@ const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(na
 const installed=()=>navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
 
 const SCREENS={
- install(){return{calm:1,html:stage(top('',L('Welcome','Bienvenue'),lang())+`<span class="appicon">${logo(100)}</span>`+h1(L('Put Brick Wish on your home screen first','Mets d’abord Brick Wish sur ton écran d’accueil'))+p(L('It keeps your pieces and builds safer on this phone.','Tes pièces et tes créations seront mieux gardées sur ce téléphone.')))
-  +main((ios()?`<h2>${L('On iPhone, in Safari','Sur iPhone, dans Safari')}</h2>`+ol(L('Tap Share. You may find it under the ••• button.','Touche Partager. Il est parfois sous le bouton •••.'),L('Tap <b>Add to Home Screen</b>.','Touche <b>Sur l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.'))
-   :installer?btn('add',L('Add to home screen','Ajouter à l’écran d’accueil'))
-   :`<h2>${L('On Android, in Chrome','Sur Android, dans Chrome')}</h2>`+ol(L('Tap the ⋮ button at the top.','Touche le bouton ⋮ en haut.'),L('Tap <b>Add to Home screen</b>.','Touche <b>Ajouter à l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.')))+btn('skip',L('Not now','Pas maintenant'),'line push'))}},
  welcome(){return{fit:1,html:stage(top('','',lang())+`<div class="grow c" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px">${logo(200)}<h1 tabindex="-1" style="font-size:42px">${L('Welcome to<br>Brick Wish','Bienvenue dans<br>Brick Wish')}</h1>${p(L('What will you build today?','Que vas-tu construire aujourd’hui ?'))}</div>`+btn('start',L('Let’s play','On joue !'),'big'),'grow')}},
  who(){if(!S.kids.length)return go('setup');say=L('Who is building? ','Qui construit ? ')+S.kids.map(k=>k.nick).join(', ');
   return{html:stage(bar(logo(56))+h1(L('Who is building?','Qui construit ?'))+`<div class="grid">${S.kids.map(k=>`<button class="tile" style="background:${BG[k.pet]}" data-act="kid" data-id="${k.id}" data-to="main">${face(k.pet,122)}<b>${esc(k.nick)}</b></button>`).join('')}<button class="btn new" data-act="newkid">${ic(PLUS,36)}${L('Someone new','Un nouveau profil')}</button></div><div class="c push">${S.kids.length<3?logo(170):''}</div>`,'grow')}},
@@ -175,7 +171,7 @@ const SCREENS={
   const t=n===1?L(`thing ${nk} has built!`,`création de ${nk} !`):L(`things ${nk} has built!`,`créations de ${nk} !`);say=n+' '+t.replace(nk,k.nick);
   return{html:stage(bar(`<div class="kids">${S.kids.map(x=>`<button class="round" style="background:${BG[x.pet]}" data-act="kid" data-id="${x.id}" data-to="kids" aria-pressed="${x===k}" aria-label="${esc(x.nick)}">${face(x.pet,52)}</button>`).join('')}</div>`)+`<div class="count"><b>${n}</b>${h1(t)}</div>`)
    +main((n?`<div class="grid">${ids.map(i=>tile(LIB[i],'again',`<small>${L('Build again','Refaire')}</small>`)).join('')}</div>`:btn('go',L('Choose a build','Choisir un modèle'),'pill','data-to="main"'))
-   +`<b class="push">${L('For grown-ups','Pour les adultes')}</b><div class="row">${btn('edit',L('Edit profile','Modifier le profil'),'line')}${btn('newkid',L('Add a child','Ajouter un enfant'),'line')}${btn('go',L('Back up','Sauvegarder'),'line','data-to="backup"')}</div>`)+tabs('kids')}},
+   +`<b class="push">${L('For grown-ups','Pour les adultes')}</b><div class="row">${btn('edit',L('Edit profile','Modifier le profil'),'line')}${btn('newkid',L('Add a child','Ajouter un enfant'),'line')}${btn('go',L('Back up','Sauvegarder'),'line','data-to="backup"')}</div>`+(canAdd()?btn('home',L('Add to home screen','Ajouter à l’écran d’accueil'),'line','style="font-size:15px"'):''))+tabs('kids')}},
  sets(){return{calm:1,html:stage(top('',L('Pieces you own','Tes pièces'),lang())+h1(L('My sets','Mes boîtes'))+`<form data-form="set" style="display:contents"><label for="set" style="font-weight:700">${L('Add a set. The number is on the box.','Ajoute une boîte. Le numéro est dessus.')}</label><div class="row"><input id="set" class="f" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="10696" value="${esc(num)}"><button class="btn" ${busy?'disabled':''}>${busy?'…':L('Find','Chercher')}</button></div></form>`+p(L('You see its name and picture first, then say if it’s yours.','Tu vois d’abord son nom et sa photo, puis tu confirmes.'),'s'))
   +main((S.sets.length?S.sets.map(s=>{const lost=Object.values(s.lost).reduce((a,c)=>a+c,0),on=open===s.num;
    return `<div class="set"><div><b>${label(s)}</b><div class="s">${esc(s.name)}</div><div class="s">${s.duplo?L('Duplo, for age 1.5+','Duplo, dès 1,5 an')+' · ':''}${L(`${s.n} pieces`,`${s.n} pièces`)}${lost?L(`, ${lost} lost`,`, ${lost} perdue${lost>1?'s':''}`):''}</div></div>${btn('open-set',on?L('Close','Fermer'):L('Lost pieces','Pièces perdues'),'line',`data-n="${s.num}" aria-expanded="${on}"`)}</div>`
@@ -191,6 +187,22 @@ const SCREENS={
   +main(`<h2>${L('Keep a copy','Garder une copie')}</h2>`+p(L('Copy it, then paste it into a note or a message to yourself.','Copie-la, puis colle-la dans une note ou un message pour toi.'))+btn('copy',L('Copy my data','Copier mes données'))+`<p role="status" style="font-weight:700;min-height:22px">${did}</p>`
   +`<form class="card" data-form="restore"><label class="h" for="paste">${L('New phone?','Nouveau téléphone ?')}</label>${p(L('Paste your copy here. It replaces what is on this phone.','Colle ta copie ici. Elle remplace ce qui est sur ce téléphone.'),'s')}<textarea id="paste" class="f" placeholder="${L('Paste your copy','Colle ta copie')}">${esc(paste)}</textarea><button class="btn line" ${busy?'disabled':''}>${sure==='restore'?L('Tap again to replace everything','Touche encore pour tout remplacer'):L('Restore','Restaurer')}</button></form>`)}}
 };
+
+/* ---- the home screen pop-up: once after the first profile, then only from the Builds screen ---- */
+const canAdd=()=>phone()&&!installed();
+const TAG='BRICKWISH1:';
+function homePop(asked){
+ const d=$('#home');d.dataset.asked=asked?1:'';
+ d.innerHTML=`<span class="appicon">${logo(76)}</span><h2 id="homet">${L('Put Brick Wish on your home screen','Mets Brick Wish sur ton écran d’accueil')}</h2>`+p(L('It opens like an app, and your pieces and builds are safer there.','Il s’ouvre comme une application, et tes pièces et créations y sont mieux gardées.'))
+  +(ios()?`<b>${L('On iPhone, in Safari','Sur iPhone, dans Safari')}</b>`+ol(L('Tap Share. You may find it under the ••• button.','Touche Partager. Il est parfois sous le bouton •••.'),L('Tap <b>Add to Home Screen</b>.','Touche <b>Sur l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.'))
+   :installer?btn('add',L('Add to home screen','Ajouter à l’écran d’accueil'))
+   :`<b>${L('On Android, in Chrome','Sur Android, dans Chrome')}</b>`+ol(L('Tap the ⋮ button at the top.','Touche le bouton ⋮ en haut.'),L('Tap <b>Add to Home screen</b>.','Touche <b>Ajouter à l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.')))
+  +(asked?btn('skip',L('Close','Fermer'),'line'):btn('skip',L('Not now','Pas maintenant'),'line')+p(L('If you tap Not now, this message won’t come back. You can still find it in Builds, under “For grown-ups”.','Si tu touches Pas maintenant, ce message ne reviendra pas. Tu le retrouveras dans Créations, sous « Pour les adultes ».'),'s c'));
+ if(!d.open)d.showModal();
+ // An iPhone gives the home screen app its own empty storage, but the icon keeps this address: the copy in it brings the profile along. What follows # is never sent to a server.
+ if(ios()){history.replaceState(null,'',shown+'/'+copyText())}
+}
+const homeShut=()=>{const d=$('#home');if(d.open)d.close()};
 
 /* ---- 3D ---- */
 let view=null,broken=false;
@@ -220,7 +232,7 @@ function render(focus){
  if(shown!==location.hash){const first=shown===null;shown=location.hash;scrollTo(0,0);if(t&&!first)t.focus({preventScroll:true})}
  else{scrollTo(0,y);const g=focus&&$(focus);if(g)g.focus({preventScroll:true})}
 }
-addEventListener('hashchange',()=>{if(shown!==location.hash)render()});
+addEventListener('hashchange',()=>{if(location.hash.split('/'+TAG)[0]!==shown){homeShut();render()}});
 
 /* ---- what the buttons do ---- */
 const cur=()=>LIB[location.hash.split('/')[2]];
@@ -230,13 +242,13 @@ const again=b=>{S.play[S.kid+'/'+b.id]=undefined;delete S.play[S.kid+'/'+b.id]};
 const ACT={
  go:d=>go(d.to),reset:()=>view.reset(),lang(){S.lang=L('fr','en');save();note='';hush();render('.lang')},
  say(){if(speechSynthesis.speaking)return hush();const u=new SpeechSynthesisUtterance(say.replace(/(\d+)×(\d+)/g,L('$1 by $2','$1 sur $2')).replace(/×/g,''));u.lang=L('en-CA','fr-CA');const v=speechSynthesis.getVoices(),x=v.find(a=>a.lang.replace('_','-')===u.lang)||v.find(a=>a.lang.startsWith(S.lang));if(x)u.voice=x;u.rate=.9;speechSynthesis.speak(u)},
- skip(){S.skip=true;save();go('welcome')},async add(){const i=installer;installer=null;await i.prompt();render()},
+ skip(){S.skip=true;save();homeShut()},async add(){const i=installer;installer=null;S.skip=true;save();homeShut();await i.prompt()},home(){homePop(true)},
  start:()=>go(S.kids.length?'who':'setup'),kid(d){S.kid=d.id;save();if(location.hash==='#/'+d.to)render();else go(d.to)},newkid(){draft=null;go('setup')},edit(){draft=null;go('profile')},
  pet(d){draft.pet=+d.i;render(`[data-act=pet][data-i="${d.i}"]`)},
  // setup picks the level for the age; the profile page keeps the parent's choices and drops only what is unsafe
  age(d){const a=+d.a;draft.on=draft.id&&a>=3?draft.on:suggest(a);draft.age=a;render(`[data-act=age][data-a="${d.a}"]`)},
  level(d){const l=+d.l;draft.on=draft.on.includes(l)?draft.on.filter(x=>x!==l):[...draft.on,l];render(`[data-act=level][data-l="${d.l}"]`)},
- create(){const k={...draft,nick:draft.nick.trim(),id:Date.now().toString(36)};S.kids.push(k);S.kid=k.id;if(!save()){S.kids.pop();return}draft=null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});go('ready')},
+ create(){const k={...draft,nick:draft.nick.trim(),id:Date.now().toString(36)};S.kids.push(k);S.kid=k.id;if(!save()){S.kids.pop();return}draft=null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});go('ready');if(canAdd()&&!S.skip)homePop()},
  update(){Object.assign(me(),draft,{nick:draft.nick.trim()});save();draft=null;go('saved')},
  open:d=>go('preview/'+d.id),again(d){again(LIB[d.id]);save();if(allowed(LIB[d.id]))go('find/'+d.id);else toast(L('This build is not in this child’s levels any more.','Ce modèle n’est plus dans les niveaux de cet enfant.'))},
  build(){const b=cur();go((play(b.id).step?'build/':'find/')+b.id)},
@@ -266,7 +278,6 @@ function step(by){const b=cur(),pl=play(b.id),N=plan(b).steps.length,s=pl.step+b
  pl.step=Math.min(N+1,s);if(pl.step>N&&!pl.end)pl.end=Date.now();save();
  if(pl.step>N)go('finish/'+b.id);else if(location.hash==='#/build/'+b.id)render(by>0?'[data-act=next]':'[data-act=prev]');else go('build/'+b.id)}
 // The copy keeps set numbers and lost pieces; the piece lists themselves are fetched again.
-const TAG='BRICKWISH1:';
 const copyText=()=>TAG+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({...S,sets:S.sets.map(s=>({num:s.num,lost:s.lost}))}))));
 async function restore(t){
  const bad=L('That doesn’t look like a Brick Wish copy. Nothing was changed.','Ça ne ressemble pas à une copie de Brick Wish. Rien n’a changé.');let d;
@@ -277,7 +288,7 @@ async function restore(t){
  catch(e){return L('The set lists could not load. Check the internet and try again. Nothing was changed.','Les listes n’ont pas pu charger. Vérifie Internet et réessaie. Rien n’a changé.')}
  const gone=d.sets.filter(s=>!s.parts.length).map(label);d.sets=d.sets.filter(s=>s.parts.length);d.skip=S.skip;
  const old=S;S=d;if(!save()){S=old;return ''}
- paste='';sure='';go('who');return gone.length?L(`Restored, except set ${gone.join(', ')}.`,`Restauré, sauf la boîte ${gone.join(', ')}.`):L('Everything is back.','Tout est revenu.');
+ paste='';sure='';return gone.length?L(`Restored, except set ${gone.join(', ')}.`,`Restauré, sauf la boîte ${gone.join(', ')}.`):L('Everything is back.','Tout est revenu.');
 }
 const FORM={
  search(f){const q=f.q.value;search0='';if(!wish(q))return f.q.focus();const b=search(q);if(b)go('preview/'+b.id);else{none=q;go('none')}},
@@ -285,7 +296,7 @@ const FORM={
  async set(f){num=f.set.value.trim();const n=num.replace(/\s/g,'');if(!/^\d{3,7}(-\d{1,3})?$/.test(n)){toast(L('A set number has 3 to 7 digits.','Un numéro de boîte a de 3 à 7 chiffres.'));return f.set.focus()}
   busy=true;render();try{const list=await lookup(n);if(list.length){found={list,i:0};go('confirm')}else toast(L(`We can’t find set ${n}. Check the number on the box. Very new sets may be missing.`,`On ne trouve pas la boîte ${n}. Vérifie le numéro. Les boîtes très récentes peuvent manquer.`))}
   catch(e){toast(L('The set lists could not load. Check the internet and try again.','Les listes n’ont pas pu charger. Vérifie Internet et réessaie.'))}finally{busy=false;if(location.hash==='#/sets')render('#set')}},
- async restore(f){paste=f.paste.value;if(sure!=='restore')toast('');busy=true;const m=await restore(paste);busy=false;if(location.hash==='#/backup')render('form .btn');if(m)toast(m)}
+ async restore(f){paste=f.paste.value;if(sure!=='restore')toast('');busy=true;const old=S,m=await restore(paste);busy=false;if(S!==old)go('who');else if(location.hash==='#/backup')render('form .btn');if(m)toast(m)}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&!el.disabled)ACT[el.dataset.act](el.dataset,el)});
 document.addEventListener('submit',e=>{const f=e.target.dataset.form;if(f){e.preventDefault();FORM[f](e.target)}});
@@ -296,10 +307,14 @@ document.addEventListener('input',e=>{const t=e.target;
 // pictures that don't exist on Rebrickable
 document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'){if(t.dataset.gone)t.parentNode.textContent=t.dataset.gone;else t.style.visibility='hidden'}},true);
 document.addEventListener('keydown',e=>{if(!/^#\/build\//.test(location.hash)||e.target.closest('input'))return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;if(location.hash==='#/install')render()});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;const d=$('#home');if(d.open)homePop(d.dataset.asked)});
+$('#home').addEventListener('close',()=>{if(ios()&&shown)history.replaceState(null,'',shown)});
 
 // Opening the app starts at the welcome screen; a refresh in the middle of a build stays there.
 let same=false;try{same=!!sessionStorage.getItem(KEY);sessionStorage.setItem(KEY,1)}catch(e){}
-if(!same||!location.hash){const first=phone()&&!installed()&&!S.skip&&!S.kids.length?'#/install':'#/welcome';if(location.hash!==first)history.replaceState(null,'',first)}
-render();
+const seed=location.hash.includes(TAG)&&location.hash;
+if(!same||!location.hash||seed)history.replaceState(null,'','#/welcome');
+if(ios())$('[rel=manifest]').remove(); // its fixed start address would replace the one the icon keeps
+let empty=false;try{empty=!localStorage.getItem(KEY)}catch(e){}
+if(seed&&empty)restore(decodeURIComponent(seed)).then(m=>{render();if(!S.kids.length)toast(m)});else render();
 }

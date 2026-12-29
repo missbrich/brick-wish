@@ -8,11 +8,11 @@ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/60
  const URL0=process.argv[2]||`http://localhost:${srv.address().port}/`;
  const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  async function open(o={}){
-  const c=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',locale:'en-CA',...o}),p=await c.newPage();
+  const c=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',locale:'en-CA',...o}),p=await c.newPage();p.setDefaultTimeout(8000);
   p.on('pageerror',e=>{console.log('ERR',e.message);process.exitCode=1});
   // only the site itself and its fonts; pictures from outside are left out
   await p.route('**/*',r=>r.request().url().startsWith(URL0)||/^(blob:|https:..fonts.g)/.test(r.request().url())?r.continue():r.abort());
-  await p.addInitScript(()=>{window.said=[];navigator.clipboard.writeText=async t=>{window.clip=t}; // the test phones run side by side and would share one clipboard
+  await p.addInitScript(()=>{window.said=[];if(navigator.clipboard)navigator.clipboard.writeText=async t=>{window.clip=t}; // the test phones run side by side and would share one clipboard
    const s=window.speechSynthesis;if(s)s.speak=u=>said.push([u.lang,u.text])});
   await p.goto(URL0);await p.waitForSelector('h1');return p;
  }
@@ -24,10 +24,15 @@ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/60
  // ---- one family from the first visit to a restored copy
  async function family(L,tag,size){
   const fr=tag.startsWith('fr'),t=(e,f)=>fr?f:e,p=await open({userAgent:IOS,locale:fr?'fr-CA':'en-CA',hasTouch:true,...(size?{viewport:size}:{})}),s=n=>look(p,tag+'-'+n);
-  await at(p,'install');await s('14-install');await act(p,'skip');await at(p,'welcome');await s('18-welcome');
+  await at(p,'welcome');await s('18-welcome');
   await act(p,'start');await at(p,'setup');assert(await p.isDisabled('.need'));await act(p,'pet','[data-i="4"]');await p.fill('#nick','<b>Zo&');await act(p,'age','[data-a="5"]');await s('09-setup');
   assert.equal(await p.inputValue('#nick'),'<b>Zo&');await act(p,'go','[data-to=levels]');await at(p,'levels');assert.equal(await p.getAttribute('[data-l="4"]','aria-pressed'),'true');await s('10-levels');
-  await act(p,'create');await at(p,'ready');await s('12-ready');await act(p,'go','[data-to=main]');await at(p,'main');assert.equal(await p.locator('.tile').count(),2);await s('01-main');
+  await act(p,'create');await p.waitForSelector('#home[open]');await s('14-home');
+  // the icon keeps this address; opened with empty storage it brings the profile, and it never overwrites
+  const icon=p.url();assert.match(icon,/#\/ready\/BRICKWISH1:/);assert.equal(await p.locator('[rel=manifest]').count(),0);
+  const i=await open({userAgent:IOS});await i.evaluate(()=>{localStorage.clear();sessionStorage.clear()});await i.goto('about:blank');await i.goto(icon);await at(i,'welcome');assert.equal((await data(i)).kids[0].nick,'<b>Zo&');await act(i,'start');await at(i,'who');
+  await i.evaluate(()=>{const d=JSON.parse(localStorage['brick-wish']);d.kids[0].nick='Newer';localStorage['brick-wish']=JSON.stringify(d);sessionStorage.clear()});await i.goto('about:blank');await i.goto(icon);await at(i,'welcome');assert.equal((await data(i)).kids[0].nick,'Newer');await i.context().close();
+  await act(p,'skip');await at(p,'ready');assert.equal(await p.locator('#home[open]').count(),0);await s('12-ready');await act(p,'go','[data-to=main]');await at(p,'main');assert.equal(await p.locator('.tile').count(),2);await s('01-main');
   await act(p,'say');assert.equal((await p.evaluate(()=>said))[0][0],t('en-CA','fr-CA'));
   // search: found, typo, not found
   await p.fill('#q',t('I want to build an elefant','Je veux construire un éléphant'));await p.keyboard.press('Enter');await at(p,'preview/elephant');await p.waitForTimeout(200);await s('02-preview');
@@ -55,10 +60,10 @@ const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/60
   await act(p,'go','[data-to=main]');await act(p,'open','[data-id=alligator]');await at(p,'preview/alligator');await p.waitForTimeout(200);await s('02b-alligator');assert.match(await p.textContent('.main'),t(/missing/,/manque/));
   await act(p,'build');assert(await p.locator('.tick').count()>=12);await s('03c-alligator');await act(p,'ready');for(let i=0;i<6;i++)await act(p,'next');await s('04c-jaw');
   // second child under 3: nothing with small pieces, whatever address is typed
-  await p.goto(URL0+'#/who');await act(p,'newkid');await kid(p,t('Bear','Ourson'),'2');assert(await p.isDisabled('[data-l="4"]'));await s('11-young');await act(p,'create');await at(p,'ready');await act(p,'go','[data-to=main]');await at(p,'main');
+  await p.goto(URL0+'#/who');await act(p,'newkid');await kid(p,t('Bear','Ourson'),'2');assert(await p.isDisabled('[data-l="4"]'));await s('11-young');await act(p,'create');await at(p,'ready');assert.equal(await p.locator('#home[open]').count(),0,'Not now is remembered');await act(p,'go','[data-to=main]');await at(p,'main');
   assert.equal(await p.locator('.tile').count(),0);await s('01b-duplo');await p.goto(URL0+'#/find/elephant');await at(p,'main');
   // profile
-  await act(p,'go','[data-to=who]');await at(p,'who');await s('17-who');await p.click('.tile');await at(p,'main');await act(p,'go','[data-to=kids]');await act(p,'edit');await at(p,'profile');await act(p,'level','[data-l="6"]');await s('13-profile');await act(p,'update');await at(p,'saved');await s('13b-saved');assert.deepEqual((await data(p)).kids[0].on.sort(),[4,6]);
+  await act(p,'go','[data-to=who]');await at(p,'who');await s('17-who');await p.click('.tile');await at(p,'main');await act(p,'go','[data-to=kids]');await act(p,'home');await p.waitForSelector('#home[open]');await s('14b-home');await act(p,'skip');await at(p,'kids');await act(p,'edit');await at(p,'profile');await act(p,'level','[data-l="6"]');await s('13-profile');await act(p,'update');await at(p,'saved');await s('13b-saved');assert.deepEqual((await data(p)).kids[0].on.sort(),[4,6]);
   // backup: copy, damage, restore twice-tapped on this phone, once on a new one
   await act(p,'go','[data-to=kids]');await act(p,'go','[data-to=backup]');await at(p,'backup');await act(p,'copy');await p.waitForFunction(()=>document.querySelector('[role=status]').textContent);const copy=await p.evaluate(()=>clip);await s('15-backup');
   const before=await data(p);await p.fill('#paste','hello');await p.click('form .btn');await p.waitForFunction(()=>document.querySelector('#toast').textContent);assert.deepEqual(await data(p),before,'a bad copy changes nothing');
