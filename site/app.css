@@ -59,3 +59,4 @@ ol.st{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:
 @media(max-height:720px){.fit .big{min-height:68px}.fit .stage{padding:10px 16px 12px;gap:8px}.fit .main{padding:10px 16px;gap:8px}.fit h1{font-size:30px}.facts div{padding:4px 6px}.facts b{font-size:26px}}
 [data-form=set] .btn{flex:none;padding:0 16px;font-size:19px}[data-form=set] .f{flex:1}
 dialog{border:0;border-radius:28px;padding:20px;width:calc(100% - 32px);max-width:420px;max-height:calc(100dvh - 24px);overflow:auto;background:#fff;color:var(--ink)}dialog[open]{display:flex;flex-direction:column;gap:12px}dialog::backdrop{background:#22143f99}dialog h2{font-size:26px;text-align:center}dialog .appicon{flex:none;width:92px;height:92px;border-radius:22px;background:var(--sand)}dialog .btn{flex:none}
+.kid{border:0;text-align:left;min-height:66px;width:100%;padding:8px 14px 8px 8px}.row>.on{border:2px solid var(--ink);background:var(--sand)}
