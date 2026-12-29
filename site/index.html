@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brick Wish: elephant</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#241d14);--ink:light-dark(#22143f,#f6f1ff);--stage:light-dark(#eadfce,#cbb99c);--tray:light-dark(#f7f1e8,#40352a);--hot:#ff5a1f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,button,b{font-family:"Baloo 2",Nunito,system-ui,sans-serif}
+#lang{flex:none;min-height:44px;font-size:15px;padding:0 12px;background:#fff;color:#22143f}#count{margin-left:auto}
+header{background:var(--stage);color:#22143f;padding:10px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:22px;line-height:1.2;font-weight:800}
+#stage{flex:1 1 0;min-height:170px;position:relative;background:var(--stage)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#reset{position:absolute;right:12px;bottom:12px;background:#fff;color:#22143f;font-size:15px;min-height:44px;padding:0 14px}
+#fail{position:absolute;inset:0;margin:auto;height:max-content;max-width:300px;text-align:center;color:#22143f}
+#bar{height:8px;background:var(--tray)}#bar i{display:block;height:100%;width:0;background:var(--hot);transition:width .3s}
+main{min-height:178px;padding:12px 16px 0;max-width:760px;width:100%;margin:0 auto}
+h2{margin:0;font-size:25px;line-height:1.1;font-weight:800}
+p{margin:4px 0 0}
+ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px;max-height:30vh;overflow-y:auto}
+li{background:var(--tray);border-radius:12px;padding:6px 12px 6px 6px;display:flex;align-items:center;gap:6px;font-size:15px;line-height:1.2}
+li img{width:58px;height:46px;object-fit:contain}li b{font-size:21px;display:block;line-height:1}
+nav{display:flex;gap:10px;padding:12px 16px 16px;max-width:760px;width:100%;margin:0 auto}
+button{border:0;border-radius:14px;min-height:54px;font-size:20px;font-weight:700;cursor:pointer;background:var(--tray);color:var(--ink);flex:1}
+#next{flex:2;background:var(--hot);color:#22143f}
+button:disabled{opacity:.4}button:focus-visible,canvas:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+main{flex:0 1 auto;display:flex;flex-direction:column}main>*{flex:none}#tray{flex:0 1 auto}header,nav,#bar{flex:none}
+#tray.find{flex-direction:column;flex-wrap:nowrap;max-height:44vh}
+.find li{padding:0;background:none;gap:8px;flex:none}.find button{font-size:15px;min-height:52px}
+.find .tick{flex:1;display:flex;align-items:center;gap:8px;padding:2px 10px;text-align:left}.tick span{font:500 15px/1.2 Nunito,system-ui,sans-serif}
+.tick i{flex:none;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;display:grid;place-items:center;font:800 17px/1 system-ui}
+.tick[aria-pressed=true] i{background:#17803d;border-color:#17803d;color:#fff}
+.find .miss{flex:0 0 104px;background:none;border:2px solid var(--ink)}
+.find .ask{flex-direction:column;align-items:stretch;background:var(--tray);padding:10px;gap:10px}.ask p{margin:0;display:flex;align-items:center;gap:8px;font-size:17px}
+.ask div{display:flex;gap:10px;align-items:center}.ask button{background:var(--bg)}.ask output{flex:1;text-align:center;font:800 28px/1 "Baloo 2",system-ui}.ask .hot{background:var(--hot);color:#22143f;flex:2}
+</style></head><body>
+<header><h1>Elephant</h1><span id="count">40 pieces</span><button id="lang" lang="fr">Français</button></header>
+<div id="stage"><canvas id="cv" tabindex="0" role="img" aria-label="3D brick model"></canvas><p id="fail">Loading the 3D model…</p><button id="reset" hidden>Reset view</button></div>
+<div id="bar"><i></i></div>
+<main aria-live="polite"><h2 id="t">Find your pieces</h2><p id="d">Any colour works. Only the shape matters.</p><ul id="tray" tabindex="0" aria-label="Pieces for this step"></ul></main>
+<nav><button id="back">Back</button><button id="next">Start building</button></nav>
+<script src="three.min.js"></script>
+<script>
+{
+/*MODEL*/
+// Units: x and y in studs, z and h in plates (a brick is 3 plates tall). Head is at low x.
+const COL={grey:'#9aa3ab',light:'#b4bcc3',ear:'#66717c',foot:'#858f98',white:'#ffffff',dark:'#2b3038'};
+const TYPES={
+ big:{n:'2×4 brick',f:'brique 2×4',h:3,w:4,d:2}, cube:{n:'2×2 brick',f:'brique 2×2',h:3,w:2,d:2}, small:{n:'1×2 brick',f:'brique 1×2',h:3,w:2,d:1},
+ lamp:{n:'1×1 brick, side stud',f:'brique 1×1, tenon sur le côté',h:3,w:1,d:1}, eye:{n:'round eye',f:'œil rond',h:2,s:'eye',w:1,d:1}};
+// Least number of each kind in the test collection. A swap never asks for more than this.
+const OWN={big:27,cube:20,small:24,lamp:4,eye:4};
+// Ways to change the elephant: [option, its values (first = full design), how much each value costs the look].
+const OPTS=[['legs',['cube','big','none'],[0,1,4]],['feet',['cube','big'],[0,1]],['rear',['big','cube'],[0,1]],['hump',['big','cube'],[0,1]],
+ ['tip',['big','cube'],[0,2]],['brow',[2,1],[0,3]],['earLow',['cube','small','none'],[0,1,5]],['earUp',['cube','small'],[0,1]],
+ ['trunk',['cube','small'],[0,1.5]],['rump',[1,0],[0,1]],['tail',['full','stub','none'],[0,3,6]],['tusks',[1,0],[0,8]],['eyes',[1,0],[0,7]]];
+const FULL=Object.fromEntries(OPTS.map(o=>[o[0],o[1][0]]));
+// Step: title and text in English (t, d) and French (f). Piece: [type, x, y, z, size in x, size in y, facing, colour]
+function build(o){
+ const S=[],step=(t,d,f,p,more)=>S.push({t,d,f,p,...more}),z=o.legs==='none'?-3:0;
+ const sq=(k,x,y,h,c,turn)=>k==='cube'?[['cube',x,y,h,2,2,0,c]]:turn?[['small',x,y,h,1,2,0,c],['small',x+1,y,h,1,2,0,c]]:[['small',x,y,h,2,1,0,c],['small',x,y+1,h,2,1,0,c]];
+ const row=(k,x,h,c)=>k==='big'?[['big',x,0,h,2,4,0,c]]:[['cube',x,0,h,2,2,0,c],['cube',x,2,h,2,2,0,c]];
+ const both=k=>k==='big';
+ step('Set out the feet',both(o.feet)?'Two long bricks. Leave 2 studs between front and back.':'Left and right feet touch. Leave 2 studs between front and back.',
+  ['Place les pattes',both(o.feet)?'Deux briques longues. Laisse 2 tenons entre l’avant et l’arrière.':'Les pattes gauche et droite se touchent. Laisse 2 tenons entre l’avant et l’arrière.'],
+  [...row(o.feet,4,0,'foot'),...row(o.feet,8,0,'foot')]);
+ if(o.legs!=='none')step('Make the legs taller','Cover the feet with one more layer.',['Fais grandir les pattes','Couvre les pattes avec une couche de plus.'],[...row(o.legs,4,3),...row(o.legs,8,3)]);
+ step('Join the legs','Two long bricks reach from the front legs over the gap. Then cover the back legs.',
+  ['Relie les pattes','Deux briques longues partent des pattes avant et passent au-dessus du vide. Couvre ensuite les pattes arrière.'],
+  [['big',4,0,6+z,4,2],['big',4,2,6+z,4,2],...row(o.rear,8,6+z)]);
+ step('Lock the body','Now the other way round: one across the front, two along the back.',
+  ['Solidifie le corps','Maintenant dans l’autre sens : une en travers à l’avant, deux dans la longueur à l’arrière.'],
+  [['big',4,0,9+z,2,4],['big',6,0,9+z,4,2],['big',6,2,9+z,4,2]]);
+ step('Round the back',o.rump?'Leave 2 empty rows at the front and 1 at the back.':'Leave 3 empty rows at the front and 1 at the back.',
+  ['Arrondis le dos',o.rump?'Laisse 2 rangées vides à l’avant et 1 à l’arrière.':'Laisse 3 rangées vides à l’avant et 1 à l’arrière.'],
+  [...row(o.hump,o.rump?6:7,12+z),...(o.rump?[['small',8,0,12+z,1,2],['small',8,2,12+z,1,2]]:[])]);
+ if(o.tail==='full'){
+  step('Make the tail','The square brick goes on top of the small one. It hangs over the front by 1 row.',
+   ['Prépare la queue','La brique carrée se pose sur la petite. Elle dépasse d’une rangée à l’avant.'],[['small',10,1,9+z,1,2],['cube',9,1,12+z,2,2]],{g:'tail'});
+  step('Attach the tail','Press it on the middle of the last row.',['Fixe la queue','Appuie-la au milieu de la dernière rangée.'],[],{a:'tail'});
+ }else if(o.tail==='stub')step('Add the tail','Press it on the middle of the last row. It hangs over the back by 1 row.',
+  ['Ajoute la queue','Appuie-la au milieu de la dernière rangée. Elle dépasse d’une rangée à l’arrière.'],[['cube',9,1,12+z,2,2]]);
+ step('Start the head','Side by side. They stick out 2 studs at the front.',['Commence la tête','Côte à côte. Elles dépassent de 2 tenons à l’avant.'],
+  [['big',2,0,12+z,4,2,0,'light'],['big',2,2,12+z,4,2,0,'light']]);
+ if(o.tusks)step('Add the tusks','Push them up from below, at the front corners. They stick out 1 stud.',
+  ['Ajoute les défenses','Pousse-les par en dessous, aux coins avant. Elles dépassent de 1 tenon.'],[['small',1,0,9+z,2,1,0,'white'],['small',1,3,9+z,2,1,0,'white']]);
+ const low=o.earLow==='none'?[]:[...sq(o.earLow,4,-2,9+z,'ear'),...sq(o.earLow,4,4,9+z,'ear')],up=[...sq(o.earUp,4,-2,12+z,'ear',1),...sq(o.earUp,4,4,12+z,'ear',1)];
+ step('Start two ears',low.length?'Make the same small tower twice.':'One layer for each ear.',
+  ['Commence les deux oreilles',low.length?'Fais deux fois la même petite tour.':'Une couche pour chaque oreille.'],[...low,...up],{g:'ears'});
+ step('Finish the ears','A long brick on top of each one, pointing inward.',['Termine les oreilles','Une brique longue sur chacune, tournée vers l’intérieur.'],
+  [['big',4,-2,15+z,2,4,0,'ear'],['big',4,2,15+z,2,4,0,'ear']],{g:'ears'});
+ step('Attach the ears','The long bricks meet in the middle, at the back of the head.',['Fixe les oreilles','Les briques longues se rejoignent au milieu, à l’arrière de la tête.'],[],{a:'ears'});
+ const tip=o.tip==='big';
+ step('Start the trunk',tip?'The tip sticks out 2 studs at the front.':'The tip sticks out 1 stud at the front.',
+  ['Commence la trompe',tip?'Le bout dépasse de 2 tenons à l’avant.':'Le bout dépasse de 1 tenon à l’avant.'],
+  [tip?['big',-2,1,3+z,4,2,0,'light']:['cube',-1,1,3+z,2,2,0,'light'],...sq(o.trunk,0,1,6+z,'light'),...sq(o.trunk,0,1,9+z,'light',1)],{g:'trunk'});
+ step('Finish the trunk','The long brick on top points the other way.',['Termine la trompe','La brique longue du haut part dans l’autre sens.'],
+  [...sq(o.trunk,0,1,12+z,'light'),['big',0,1,15+z,4,2,0,'light']],{g:'trunk'});
+ step('Attach the trunk','Press it on the middle, right in front of the ears.',['Fixe la trompe','Appuie-la au milieu, juste devant les oreilles.'],[],{a:'trunk'});
+ if(o.eyes)step('Add the eyes','Side studs point outward. Push one eye onto each.',['Ajoute les yeux','Les tenons de côté pointent vers l’extérieur. Fixe un œil sur chacun.'],
+  [['lamp',3,0,15+z,1,1,'-y','light'],['lamp',3,3,15+z,1,1,'+y','light'],['eye',3,0,15+z,1,1,'-y'],['eye',3,3,15+z,1,1,'+y']]);
+ else step('Add the eyes','One small brick on each side of the trunk. Use dark ones if you can.',
+  ['Ajoute les yeux','Une petite brique de chaque côté de la trompe. Prends-les foncées si tu peux.'],[['small',2,0,15+z,2,1,0,'dark'],['small',2,3,15+z,2,1,0,'dark']]);
+ step('Close the head',o.brow===2?'Two bricks across. They hold the trunk, eyes and ears in place.':'One brick across. It holds the trunk and the eyes in place.',
+  ['Ferme la tête',o.brow===2?'Deux briques en travers. Elles tiennent la trompe, les yeux et les oreilles.':'Une brique en travers. Elle tient la trompe et les yeux.'],
+  [['big',2,0,18+z,2,4,0,'light'],...(o.brow===2?[['big',4,0,18+z,2,4,0,'light']]:[])]);
+ return S;
+}
+const count=S=>{const n={};for(const k in TYPES)n[k]=0;for(const s of S)for(const p of s.p)n[p[0]]++;return n};
+// Every version, cheapest change first. Versions that change the look too much are left out.
+let cache;
+function versions(){
+ if(cache)return cache;
+ let l=[[{},0]];for(const [k,vals,cost] of OPTS)l=l.flatMap(([o,c])=>vals.map((v,i)=>[{...o,[k]:v},c+cost[i]]));
+ const base=count(build(FULL));
+ return cache=l.filter(([,c])=>c<=MAXCOST).map(([o,c])=>{const n=count(build(o));for(const k in n)c+=Math.max(0,n[k]-base[k])*.1;return{o,c,n}}).sort((a,b)=>a.c-b.c);
+}
+const MAXCOST=20;
+// limits: {kind: how many were found}. Returns the version closest to the full one that fits, or undefined.
+const pick=limits=>versions().find(v=>Object.keys(TYPES).every(k=>v.n[k]<=(limits[k]??OWN[k])));
+/*END*/
+const UI={
+ en:{h:'Elephant',find:'Find your pieces',any:'Any colour works. Tap each kind once you have them all.',all:'You have everything. Let’s build!',
+  miss:'Can’t find it',ask1:'How many did you find?',use:'Change the elephant',cancel:'Cancel',less:'One less',more:'One more',tick:(n,t,on)=>`${n} × ${t}, ${on?'found':'not found yet'}`,
+  same:'Changed. It looks almost the same.',lost:l=>`Changed. This elephant has ${l.join(', ')}.`,none:(n,t)=>`Sorry, no version works with that few. The smallest one needs ${n} × ${t}.`,never:'Sorry, no version works with the pieces you have left.',full:'Go back to the full elephant',
+  loss:{legs:'shorter legs',ears:'smaller ears',tip:'a shorter trunk tip',tail:'no tail',stub:'a shorter tail',tusks:'no tusks',eyes:'plain bricks for eyes'},done:'You built an elephant!',ask:'Ask your kid: what animal is this?',step:(a,b)=>`Step ${a} of ${b}`,pcs:n=>`${n} pieces`,start:'Start building',again:'Build again',fin:'Finish',next:'Next',back:'Back',reset:'Reset view',other:'Français',tray:'Pieces for this step',model:'3D model',fail:'The 3D model could not load here. The written steps below still work.'},
+ fr:{h:'Éléphant',find:'Trouve tes pièces',any:'Toutes les couleurs vont. Touche chaque sorte quand tu as le compte.',all:'Tu as tout. On construit !',
+  miss:'Introuvable',ask1:'Combien en as-tu trouvé ?',use:'Changer l’éléphant',cancel:'Annuler',less:'Une de moins',more:'Une de plus',tick:(n,t,on)=>`${n} × ${t}, ${on?'trouvé':'pas encore trouvé'}`,
+  same:'C’est changé. Il est presque pareil.',lost:l=>`C’est changé. Cet éléphant a ${l.join(', ')}.`,none:(n,t)=>`Désolé, aucune version ne marche avec si peu. La plus petite demande ${n} × ${t}.`,never:'Désolé, aucune version ne marche avec les pièces qui te restent.',full:'Revenir à l’éléphant complet',
+  loss:{legs:'des pattes plus courtes',ears:'des oreilles plus petites',tip:'un bout de trompe plus court',tail:'le dos sans queue',stub:'une queue plus courte',tusks:'la bouche sans défenses',eyes:'de simples briques pour les yeux'},done:'Tu as construit un éléphant !',ask:'Demande à ton enfant : quel animal est-ce ?',step:(a,b)=>`Étape ${a} sur ${b}`,pcs:n=>`${n} pièces`,start:'Commencer',again:'Recommencer',fin:'Terminer',next:'Suivant',back:'Retour',reset:'Vue de départ',other:'English',tray:'Pièces de cette étape',model:'Modèle 3D',fail:'Le modèle 3D n’a pas pu se charger. Les étapes écrites restent disponibles.'}};
+let lang=/^fr/i.test(navigator.language||'')?'fr':'en';try{const v=localStorage.getItem('elephant-lang');if(v in UI)lang=v}catch(e){}
+const $=i=>document.getElementById(i),KINDS=Object.keys(TYPES);
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// limits: how many of a kind were found when some are missing. have: how many of a kind are ticked off.
+const clean=o=>Object.fromEntries(KINDS.filter(k=>Number.isInteger(o[k])&&o[k]>=0).map(k=>[k,o[k]]));
+let limits=clean(load('elephant-limits',{})),have=clean(load('elephant-have',{})),asking=null,found=0,note='';
+let opts,STEPS,N,LAST,parts,need,joinStep;
+function design(){
+ opts=Object.keys(limits).length?(pick(limits)||{}).o:FULL;if(!opts){limits={};opts=FULL}
+ STEPS=build(opts);need=count(STEPS);N=STEPS.length;LAST=N+1;joinStep={};STEPS.forEach((s,i)=>{if(s.a)joinStep[s.a]=i+1});
+ parts=STEPS.flatMap((s,i)=>s.p.map((p,j,all)=>({j,n:all.length,k:p[0],T:TYPES[p[0]],x:p[1],y:p[2],z:p[3],w:p[4],d:p[5],f:p[6],c:p[7]||'grey',step:i+1,g:s.g})));
+}
+design();
+const total=()=>parts.length,ok=k=>have[k]>=need[k];
+let step=0;try{step=Math.min(LAST,Math.max(0,+localStorage.getItem('elephant-step')||0))}catch(e){}
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const shown=p=>{const s=STEPS[step-1];if(!s)return true;if(s.g)return p.g===s.g&&p.step<=step;return p.step<=step&&(!p.g||joinStep[p.g]<=step)};
+const fresh=p=>{const s=STEPS[step-1];return !!s&&(p.step===step||(!!s.a&&p.g===s.a))};
+let view=null;const thumbs={};
+const name=k=>lang==='fr'?TYPES[k].f:TYPES[k].n,pic=k=>thumbs[k]?`<img src="${thumbs[k]}" alt="">`:'';
+function tray(){
+ const u=UI[lang],n={};if(step&&step<LAST)for(const p of STEPS[step-1].p)n[p[0]]=(n[p[0]]||0)+1;
+ $('tray').className=step?'':'find';
+ $('tray').innerHTML=step?Object.entries(n).map(([k,c])=>`<li>${pic(k)}<span><b>${c}×</b>${name(k)}</span></li>`).join('')
+  :KINDS.filter(k=>need[k]).map(k=>asking===k
+   ?`<li class="ask"><p id="q">${pic(k)}${u.ask1}</p><div><button data-less aria-label="${u.less}">−</button><output aria-live="polite">${found}</output><button data-more aria-label="${u.more}">+</button></div><div><button data-cancel>${u.cancel}</button><button data-use class="hot">${u.use}</button></div></li>`
+   :`<li><button class="tick" data-k="${k}" aria-pressed="${ok(k)}" aria-label="${u.tick(need[k],name(k),ok(k))}"><i aria-hidden="true">${ok(k)?'✓':''}</i>${pic(k)}<span><b>${need[k]}×</b>${name(k)}</span></button><button class="miss" data-miss="${k}" aria-label="${u.miss}: ${name(k)}">${u.miss}</button></li>`).join('')
+   +(Object.keys(limits).length?`<li><button data-full>${u.full}</button></li>`:'');
+ $('tray').hidden=!$('tray').innerHTML;
+ if(!step)$('d').textContent=note||(KINDS.every(k=>!need[k]||ok(k))?u.all:u.any);
+}
+function changed(){
+ const l=UI[lang].loss,o=opts,x=[];
+ if(o.legs==='none')x.push(l.legs);if(o.earLow==='none')x.push(l.ears);if(o.tip!=='big')x.push(l.tip);
+ if(o.tail!=='full')x.push(o.tail==='none'?l.tail:l.stub);if(!o.tusks)x.push(l.tusks);if(!o.eyes)x.push(l.eyes);
+ return x.length?UI[lang].lost(x):UI[lang].same;
+}
+function redesign(l){limits=l;save('elephant-limits',limits);design();if(view)view.load()}
+$('tray').onclick=e=>{
+ const b=e.target.closest('button');if(!b||step)return;const u=UI[lang],d=b.dataset,k=asking;note='';let focus;
+ if(d.k){if(ok(d.k))delete have[d.k];else have[d.k]=need[d.k];save('elephant-have',have);focus=`[data-k=${d.k}]`}
+ else if(d.miss){asking=d.miss;found=need[asking]-1;focus='[data-less]'}
+ else if('less' in d){found=Math.max(0,found-1);focus='[data-less]'}
+ else if('more' in d){found=Math.min(need[k]-1,found+1);focus='[data-more]'}
+ else if('cancel' in d){asking=null;focus=`[data-miss=${k}]`}
+ else if('full' in d){redesign({});focus='button'}
+ else if('use' in d){
+  const l={...limits,[k]:found};
+  if(pick(l)){asking=null;redesign(l);
+   // what was found covers the new count, so tick it; other ticks stay only if the new count is covered
+   have[k]=found;save('elephant-have',have);note=changed();focus=need[k]?`[data-k=${k}]`:'button'}
+  else{let n=found+1;while(n<=need[k]&&!pick({...l,[k]:n}))n++;note=n>need[k]?u.never:u.none(n,name(k));focus='[data-more]'}
+ }
+ go(0,!('use' in d||'full' in d));const f=$('tray').querySelector(focus);if(f)f.focus();const a=$('tray').querySelector('.ask');if(a)a.scrollIntoView({block:'nearest'});
+};
+function go(s,still){
+ step=Math.min(LAST,Math.max(0,s));try{localStorage.setItem('elephant-step',step)}catch(e){}
+ const S=STEPS[step-1],u=UI[lang],w=S&&(lang==='fr'?S.f:[S.t,S.d]);
+ document.documentElement.lang=lang;document.querySelector('h1').textContent=u.h;
+ $('t').textContent=w?w[0]:step?u.done:u.find;
+ $('d').textContent=w?w[1]:step?u.ask:u.any;
+ $('count').textContent=S?u.step(step,N):u.pcs(total());
+ document.querySelector('#bar i').style.width=Math.min(step,N)/N*100+'%';
+ $('back').disabled=!step;$('back').textContent=u.back;$('reset').textContent=u.reset;
+ $('next').textContent=step===0?u.start:step===LAST?u.again:step===N?u.fin:u.next;
+ $('lang').textContent=u.other;$('lang').lang=lang==='fr'?'en':'fr';$('tray').setAttribute('aria-label',u.tray);
+ if(!view)$('fail').textContent=u.fail;
+ tray();if(!still)$('tray').scrollTop=0;$('cv').setAttribute('aria-label',`${UI[lang].model}. ${$('t').textContent}. ${$('d').textContent}`);
+ if(view&&!still)view.show();
+}
+$('lang').onclick=()=>{lang=lang==='fr'?'en':'fr';note='';try{localStorage.setItem('elephant-lang',lang)}catch(e){}go(step,true)};
+$('back').onclick=()=>go(step-1);$('next').onclick=()=>{asking=null;note='';go(step===LAST?0:step+1)};
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#tray'))return;if(e.key==='ArrowRight'&&step<LAST)go(step+1);if(e.key==='ArrowLeft')go(step-1)});
+
+function make3D(){
+ const V=THREE.Vector3,P=.4,cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});
+ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+ const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,200);
+ scene.add(new THREE.HemisphereLight(0xffffff,0xb8a68a,.72));
+ const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(-4,26,16);sun.target.position.set(5,0,2);sun.castShadow=true;
+ sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:60});sun.shadow.bias=-.002;scene.add(sun,sun.target);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMaterial({opacity:.2}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ const HOT=new THREE.MeshBasicMaterial({color:0xff5a1f,side:THREE.BackSide});
+ // Prism: profile in (u = downhill, v = up), extruded across the width.
+ function prism(prof,wide){
+  const a=[],n=prof.length,q=(i,s)=>[prof[i%n][0],prof[i%n][1],s?wide:0];
+  for(let i=1;i<n-1;i++){a.push(...q(0,0),...q(i+1,0),...q(i,0),...q(0,1),...q(i,1),...q(i+1,1))}
+  for(let i=0;i<n;i++)a.push(...q(i,0),...q(i+1,0),...q(i+1,1),...q(i,0),...q(i+1,1),...q(i,1));
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();return g;
+ }
+ const cyl=new THREE.CylinderGeometry(.3,.3,.2,20);
+ function brick(p){
+  const G=new THREE.Group(),T=p.T,H=T.h*P,mat=new THREE.MeshLambertMaterial({color:COL[p.c]}),line=new THREE.LineBasicMaterial({color:0x2b3440});
+  const e=.02;let body;
+  const add=(geo,m)=>{const o=new THREE.Mesh(geo,m||mat);o.castShadow=o.receiveShadow=true;G.add(o);return o};
+  const stud=(x,y,h)=>{const o=add(cyl);o.position.set(x+.5,h+.1,y+.5);const r=new THREE.LineSegments(new THREE.EdgesGeometry(cyl,40),line);r.position.copy(o.position);G.add(r)};
+  if(T.s==='eye'){
+   const s=p.f==='-y'?-1:1,y=s<0?0:1,put=(r,t,c,off)=>{const o=add(new THREE.CylinderGeometry(r,r,t,28),new THREE.MeshLambertMaterial({color:c}));o.rotation.x=Math.PI/2;o.position.set(.5,.6,y+s*off);return o};
+   put(.5,.2,0xffffff,.1);put(.29,.04,0x101820,.21);const w=put(.09,.04,0xffffff,.24);w.position.y+=.12;w.position.x-=.08;
+   const h=put(.58,.24,0,.1);h.material=HOT;h.castShadow=false;G.hull=h;return G;
+  }
+  if(T.s==='slope'||T.s==='thin'){
+   const alongX=p.f[1]==='x',D=alongX?p.w:p.d,W=alongX?p.d:p.w,top=T.s==='slope'?1:.06;
+   body=prism([[e,0],[D-e,0],[D-e,.16],[top,H],[e,H]],W-2*e);
+   // map (u,v,width) to world axes for the downhill direction
+   const m=new THREE.Matrix4(),s=p.f[0]==='+'?1:-1;
+   if(alongX)m.set(s,0,0,s>0?0:p.w, 0,1,0,0, 0,0,1,e, 0,0,0,1);else m.set(0,0,1,e, 0,1,0,0, s,0,0,s>0?0:p.d, 0,0,0,1);
+   body.applyMatrix4(m);body.computeVertexNormals();mat.side=THREE.DoubleSide;
+   if(T.s==='slope')for(let i=0;i<W;i++){const u=s>0?0:D-1;alongX?stud(u,i,H):stud(i,u,H)}
+  }else{
+   body=new THREE.BoxGeometry(p.w-2*e,H-.01,p.d-2*e);body.translate(p.w/2,H/2,p.d/2);
+   if(T.s!=='tile')for(let i=0;i<p.w;i++)for(let j=0;j<p.d;j++)stud(i,j,H);
+   if(p.k==='lamp'){const s=p.f==='-y'?-1:1,o=add(cyl);o.rotation.x=Math.PI/2;o.position.set(.5,.6,(s<0?0:1)+s*.08)}
+  }
+  add(body);G.add(new THREE.LineSegments(new THREE.EdgesGeometry(body,20),line));
+  const hg=new THREE.BoxGeometry(p.w+.18,H+.18,p.d+.18);hg.translate(p.w/2,H/2,p.d/2);
+  if(T.s==='slope'||T.s==='thin'){const c=body.clone();c.computeBoundingBox();const b=c.boundingBox,k=b.getCenter(new V()),z=b.getSize(new V());c.translate(-k.x,-k.y,-k.z);c.scale(1+.2/z.x,1+.22/z.y,1+.2/z.z);c.translate(k.x,k.y,k.z);
+   const back=HOT.clone();back.side=p.f==='+x'||p.f==='-y'?THREE.BackSide:THREE.FrontSide;G.hull=new THREE.Mesh(c,HOT);G.hull.userData.c=c;
+   // the mapping can mirror the winding, so orient every triangle outward first
+   const a=c.attributes.position,A=new V(),B=new V(),C=new V(),n=new V();for(let i=0;i<a.count;i+=3){A.fromBufferAttribute(a,i);B.fromBufferAttribute(a,i+1);C.fromBufferAttribute(a,i+2);n.copy(B).sub(A).cross(C.clone().sub(A));if(n.dot(A.clone().add(B).add(C).divideScalar(3).sub(k))<0){a.setXYZ(i+1,C.x,C.y,C.z);a.setXYZ(i+2,B.x,B.y,B.z)}}
+  }else G.hull=new THREE.Mesh(hg,HOT);
+  G.add(G.hull);return G;
+ }
+ let objs=[];const put=l=>{objs.forEach(o=>scene.remove(o));objs=l.map(p=>{const o=brick(p);o.userData={p,home:new V(p.x,p.z*P,p.y)};o.position.copy(o.userData.home);scene.add(o);return o})};
+ const HOME=[-.62,.42];let az=HOME[0],el=HOME[1],zoom=1,t0=0,raf=0;
+ function frame(list,W,H,pad){
+  const dir=new V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)),b=new THREE.Box3();
+  for(const p of list){b.expandByPoint(new V(p.x,p.z*P,p.y));b.expandByPoint(new V(p.x+p.w,(p.z+p.T.h)*P+.2,p.y+p.d))}
+  const c=b.getCenter(new V());cam.position.copy(c).addScaledVector(dir,60);cam.up.set(0,1,0);cam.lookAt(c);cam.updateMatrixWorld();
+  let mx=0,my=0;for(let i=0;i<8;i++){const v=new V(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).applyMatrix4(cam.matrixWorldInverse);mx=Math.max(mx,Math.abs(v.x));my=Math.max(my,Math.abs(v.y))}
+  const s=Math.max(mx/W,my/H)*pad/zoom;cam.left=-s*W;cam.right=s*W;cam.top=s*H;cam.bottom=-s*H;cam.updateProjectionMatrix();
+ }
+ // piece pictures for the tray
+ floor.visible=false;put(KINDS.map(k=>({k,T:TYPES[k],x:0,y:0,z:0,w:TYPES[k].w,d:TYPES[k].d,f:'+y',c:'light'})));objs.forEach(o=>o.visible=false);R.setSize(174,138,false);R.setPixelRatio(1);R.shadowMap.enabled=false;
+ for(const k in TYPES){const o=objs.find(o=>o.userData.p.k===k);o.visible=true;o.hull.visible=false;if(k==='eye'||k==='lamp')az=o.userData.p.f==='-y'?Math.PI-.7:-.7;frame([o.userData.p],174,138,1.12);R.render(scene,cam);thumbs[k]=cv.toDataURL();o.visible=false;az=HOME[0]}
+ R.shadowMap.enabled=true;floor.visible=true;put(parts);
+ let W=0,H=0;
+ function size(){W=cv.parentNode.clientWidth;H=cv.parentNode.clientHeight;R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setSize(W,H,false);draw()}
+ 
+ function draw(now){
+  raf=0;const s=STEPS[step-1],k=calm.matches||!t0?1:Math.min(1,((now||performance.now())-t0)/750);
+  if(!W||!H)return;
+  const all=parts,vis=all.filter(shown);let low=0;if(s&&s.g)low=Math.min(...vis.map(p=>p.z))*P;floor.position.y=low;
+  for(const o of objs){const p=o.userData.p,on=shown(p),nw=fresh(p);o.visible=on;o.hull.visible=nw;o.position.copy(o.userData.home);
+   if(on&&nw&&k<1){const m=s.a?0:p.j/p.n*.5,q=Math.max(0,Math.min(1,(k-m)/.5)),r=(1-q)**2*3;if(p.k==='eye')o.position.z+=(p.f==='-y'?-1:1)*r;else o.position.y+=r}}
+  
+  frame(s&&s.g?all.filter(p=>p.g===s.g):all,W,H,s&&s.g?1.7:1.01);R.render(scene,cam);
+  if(k<1)raf=requestAnimationFrame(draw);
+ }
+ const ask=()=>{raf=raf||requestAnimationFrame(draw)};
+ const pts=new Map();let gap=0;
+ cv.onpointerdown=e=>{pts.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);gap=0};
+ cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+ cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const dx=e.clientX-o.clientX,dy=e.clientY-o.clientY;pts.set(e.pointerId,e);
+  if(pts.size>1){const [a,b]=[...pts.values()],g=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)zoom=Math.max(.7,Math.min(4,zoom*g/gap));gap=g}
+  else{az-=dx*.01;el=Math.max(-.3,Math.min(1.5,el+dy*.01))}$('reset').hidden=false;ask()};
+ cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.7,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));$('reset').hidden=false;ask()},{passive:false});
+ $('reset').onclick=()=>{[az,el]=HOME;zoom=1;$('reset').hidden=true;ask()};
+ const ro=new ResizeObserver(size);ro.observe(cv.parentNode);
+ view={load(){put(parts)},show(){t0=performance.now();ask()}};
+ $('fail').hidden=true;size();
+}
+try{make3D()}catch(e){console.error(e)}
+go(step);
+}
+</script></body></html>
