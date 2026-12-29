@@ -131,7 +131,7 @@ const SCREENS={
   return{html:stage(bar(logo(56),1)+h1(L('Who is building?','Qui construit ?'))+`<div class="grid">${S.kids.map(k=>`<button class="tile" style="background:${BG[k.pet]}" data-act="kid" data-id="${k.id}" data-to="main">${face(k.pet,122)}<b>${esc(k.nick)}</b></button>`).join('')}<button class="btn new" data-act="newkid">${ic(PLUS,36)}${L('Someone new','Un nouveau profil')}</button></div><div class="c push">${S.kids.length<3?logo(170):''}</div>`,'grow')}},
  setup(){draft=draft&&!draft.id?draft:{nick:'',pet:0,age:0,on:[]};
   return{calm:1,html:stage(top(S.kids.length?back('who',1):'','Brick Wish',lang())+`<img src="img/elephant.png" alt="" style="height:122px;object-fit:contain">`+h1(L('Who is building?','Qui construit ?'))+p(L('Parents, let’s set up your child’s profile.','Parents, créons le profil de votre enfant.')))
-  +main(nick()+p(L('A nickname is enough. No photo and no birthday.','Un surnom suffit. Ni photo, ni date de naissance.'),'s')+`<b>${L('Pick an animal','Choisis un animal')}</b>`+pets()+ages()+btn('go',L('Next','Suivant'),'push need',`data-to="levels" ${ready()?'':'disabled'}`))}},
+  +main(nick()+p(L('A nickname is enough. No photo and no birthday.','Un surnom suffit. Ni photo, ni date de naissance.'),'s')+`<b>${L('Pick an animal','Choisis un animal')}</b>`+pets()+ages()+btn('go',L('Next','Suivant'),'push need',`data-to="levels" ${ready()?'':'disabled'}`)+(S.kids.length?'':btn('go',L('I have a copy','J’ai une copie'),'soft','data-to="backup" style="font-size:15px"')))}},
  levels(){if(!draft||draft.id||!ready())return go('setup');const n=esc(draft.nick.trim());
   return{calm:1,html:stage(top(back('setup',1),L('Step 2 of 2','Étape 2 sur 2'))+h1(L(`How hard should ${n}’s builds be?`,`Quelle difficulté pour ${n} ?`))+p(draft.age<3?L('Duplo is the only level at this age. The others open at 3.','Duplo est le seul niveau à cet âge. Les autres s’ouvrent à 3 ans.'):L('We picked one for this age. Tap others to add them.','On en a choisi un pour cet âge. Touche les autres pour les ajouter.')))
   +main(levels()+p(warn(),'s')+`<div class="push">${p(L('You can change this later in the child’s profile.','Tu pourras changer ça plus tard dans le profil.'),'s c')}</div>`+btn('create',L('Create the profile','Créer le profil'),'need',draft.on.length?'':'disabled'))}},
@@ -190,24 +190,23 @@ const SCREENS={
    +main(`<div class="photo"><img src="https://cdn.rebrickable.com/media/sets/${esc(s.img)}" alt="${L('Picture of the set','Photo de la boîte')}" data-gone="${L('No picture for this set','Pas de photo pour cette boîte')}"></div><h2>${esc(s.name)} (${s.year})</h2>`
    +p((s.duplo?L('Duplo, for age 1.5+. ','Duplo, dès 1,5 an. '):'')+L(`${s.n} pieces. We add them all to your list. You can mark lost ones after.`,`${s.n} pièces. On les ajoute toutes à ta liste. Tu pourras noter les pièces perdues après.`))
    +`<div class="push" style="display:flex;flex-direction:column;gap:10px">${have?p(L('This set is already in your list.','Cette boîte est déjà dans ta liste.'),'c'):btn('add-set',L('Yes, add it','Oui, l’ajouter'))}${more?btn('other-set',L('No, show another one with this number','Non, voir une autre boîte avec ce numéro'),'line'):btn('go',L('No, change the number','Non, changer le numéro'),'line','data-to="sets"')}</div>`)}},
- backup(){return{calm:1,html:stage(top(back('settings',1),L('Backup','Sauvegarde'),lang())+h1(L('Everything is saved on this phone','Tout est gardé sur ce téléphone'))+p(L('Your sets, lost pieces, child profiles and builds. Nobody else can see them.','Tes boîtes, les pièces perdues, les profils et les créations. Personne d’autre ne les voit.')))
+ backup(){return{calm:1,html:stage(top(back(S.kids.length?'settings':'setup',1),L('Backup','Sauvegarde'),lang())+h1(L('Everything is saved on this phone','Tout est gardé sur ce téléphone'))+p(L('Your sets, lost pieces, child profiles and builds. Nobody else can see them.','Tes boîtes, les pièces perdues, les profils et les créations. Personne d’autre ne les voit.')))
   +main(`<h2>${L('Keep a copy','Garder une copie')}</h2>`+p(L('Copy it, then paste it into a note or a message to yourself.','Copie-la, puis colle-la dans une note ou un message pour toi.'))+btn('copy',L('Copy my data','Copier mes données'))+`<p role="status" style="font-weight:700;min-height:22px">${did}</p>`
   +`<form class="card" data-form="restore"><label class="h" for="paste">${L('New phone?','Nouveau téléphone ?')}</label>${p(L('Paste your copy here. It replaces what is on this phone.','Colle ta copie ici. Elle remplace ce qui est sur ce téléphone.'),'s')}<textarea id="paste" class="f" placeholder="${L('Paste your copy','Colle ta copie')}">${esc(paste)}</textarea><button class="btn line" ${busy?'disabled':''}>${sure==='restore'?L('Tap again to replace everything','Touche encore pour tout remplacer'):L('Restore','Restaurer')}</button></form>`)}}
 };
 
-/* ---- the home screen pop-up: once after the first profile, then only from Settings ---- */
+/* ---- the home screen pop-up: before the first profile, then only from Settings ----
+   An iPhone gives the home screen app its own empty storage, so what is already saved here has to be copied over. */
 const canAdd=()=>phone()&&!installed();
-const TAG='BRICKWISH1:';
 function homePop(asked){
  const d=$('#home'),other=/CriOS|FxiOS|EdgiOS|GSA/.test(navigator.userAgent);d.dataset.asked=asked?1:'';
- d.innerHTML=`<span class="appicon">${logo(76)}</span><h2 id="homet">${L('Put Brick Wish on your home screen','Mets Brick Wish sur ton écran d’accueil')}</h2>`+p(L('It opens like an app, and your pieces and builds are safer there.','Il s’ouvre comme une application, et tes pièces et créations y sont mieux gardées.'))
-  +(ios()?`<b>${other?L('On iPhone','Sur iPhone'):L('On iPhone, in Safari','Sur iPhone, dans Safari')}</b>`+ol(other?L('Tap Share, near the address. If you can’t find it, open this page in Safari.','Touche Partager, près de l’adresse. Si tu ne le trouves pas, ouvre cette page dans Safari.'):L('Tap Share. You may find it under the ••• button.','Touche Partager. Il est parfois sous le bouton •••.'),L('Tap <b>Add to Home Screen</b>.','Touche <b>Sur l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.'))
+ d.innerHTML=`<span class="appicon">${logo(76)}</span><h2 id="homet">${L('Put Brick Wish on your home screen','Mets Brick Wish sur ton écran d’accueil')}</h2>`+p(asked&&ios()?L('The new app starts empty. Copy your data first to bring it along.','La nouvelle application est vide au départ. Copie d’abord tes données pour les emporter.'):L('It opens like an app, and your pieces and builds are safer there.','Il s’ouvre comme une application, et tes pièces et créations y sont mieux gardées.'))
+  +(asked&&ios()?btn('copy',L('Copy my data','Copier mes données'))+`<p role="status" id="copied" class="c" style="font-weight:700"></p>`:'')
+  +(ios()?`<b>${other?L('On iPhone','Sur iPhone'):L('On iPhone, in Safari','Sur iPhone, dans Safari')}</b>`+ol(other?L('Tap Share, near the address. If you can’t find it, open this page in Safari.','Touche Partager, près de l’adresse. Si tu ne le trouves pas, ouvre cette page dans Safari.'):L('Tap Share. You may find it under the ••• button.','Touche Partager. Il est parfois sous le bouton •••.'),L('Tap <b>Add to Home Screen</b>.','Touche <b>Sur l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.'),...(asked?[L('Tap <b>Let’s play</b>, then <b>I have a copy</b>, and paste it.','Touche <b>On joue !</b>, puis <b>J’ai une copie</b>, et colle-la.')]:[]))
    :installer?btn('add',L('Add to home screen','Ajouter à l’écran d’accueil'))
    :`<b>${L('On Android, in Chrome','Sur Android, dans Chrome')}</b>`+ol(L('Tap the ⋮ button at the top.','Touche le bouton ⋮ en haut.'),L('Tap <b>Add to Home screen</b>.','Touche <b>Ajouter à l’écran d’accueil</b>.'),L('Open Brick Wish from its new icon.','Ouvre Brick Wish avec sa nouvelle icône.')))
   +(asked?btn('skip',L('Close','Fermer'),'line'):btn('skip',L('Not now','Pas maintenant'),'line')+p(L('If you tap Not now, this message won’t come back. You can still find it in Settings, the wheel at the top.','Si tu touches Pas maintenant, ce message ne reviendra pas. Tu le retrouveras dans Réglages, la roue en haut.'),'s c'));
  if(!d.open)d.showModal();
- // An iPhone gives the home screen app its own empty storage, but the icon keeps this address: the copy in it brings the profile along. What follows # is never sent to a server.
- if(ios()){history.replaceState(null,'',shown+'/'+copyText())}
 }
 const homeShut=()=>{const d=$('#home');if(d.open)d.close()};
 
@@ -239,7 +238,7 @@ function render(focus){
  if(shown!==location.hash){const first=shown===null;shown=location.hash;scrollTo(0,0);if(t&&!first)t.focus({preventScroll:true})}
  else{scrollTo(0,y);const g=focus&&$(focus);if(g)g.focus({preventScroll:true})}
 }
-addEventListener('hashchange',()=>{if(location.hash.split('/'+TAG)[0]!==shown){homeShut();render()}});
+addEventListener('hashchange',()=>{if(location.hash!==shown){homeShut();render()}});
 
 /* ---- what the buttons do ---- */
 const cur=()=>LIB[location.hash.split('/')[2]];
@@ -249,13 +248,13 @@ const again=b=>{S.play[S.kid+'/'+b.id]=undefined;delete S.play[S.kid+'/'+b.id]};
 const ACT={
  go:d=>go(d.to),reset:()=>view.reset(),lang(){S.lang=L('fr','en');save();note='';hush();render('.lang')},
  say(){if(speechSynthesis.speaking)return hush();const u=new SpeechSynthesisUtterance(say.replace(/(\d+)×(\d+)/g,L('$1 by $2','$1 sur $2')).replace(/×/g,''));u.lang=L('en-CA','fr-CA');const v=speechSynthesis.getVoices(),x=v.find(a=>a.lang.replace('_','-')===u.lang)||v.find(a=>a.lang.startsWith(S.lang));if(x)u.voice=x;u.rate=.9;speechSynthesis.speak(u)},
- skip(){S.tipSeen=true;save();homeShut()},async add(){const i=installer;installer=null;S.tipSeen=true;save();homeShut();await i.prompt()},home(){homePop(true)},
- start:()=>go(S.kids.length?'who':'setup'),kid(d){S.kid=d.id;save();if(location.hash==='#/'+d.to)render();else go(d.to)},newkid(){draft=null;go('setup')},edit(d){const k=S.kids.find(x=>x.id===d.id);draft={...k,on:[...k.on]};go('profile')},settings(){from=location.hash.slice(2);go('settings')},setlang(d){S.lang=d.l;save();render(`[data-l=${d.l}]`)},
+ skip(){const first=!$('#home').dataset.asked;homeShut();if(first){S.tipSeen=true;save();go('setup')}},async add(){const i=installer;installer=null;await i.prompt();ACT.skip()},home(){homePop(true)},
+ start(){if(S.kids.length)go('who');else if(canAdd()&&!S.tipSeen)homePop();else go('setup')},kid(d){S.kid=d.id;save();if(location.hash==='#/'+d.to)render();else go(d.to)},newkid(){draft=null;go('setup')},edit(d){const k=S.kids.find(x=>x.id===d.id);draft={...k,on:[...k.on]};go('profile')},settings(){from=location.hash.slice(2);go('settings')},setlang(d){S.lang=d.l;save();render(`[data-l=${d.l}]`)},
  pet(d){draft.pet=+d.i;render(`[data-act=pet][data-i="${d.i}"]`)},
  // setup picks the level for the age; the profile page keeps the parent's choices and drops only what is unsafe
  age(d){const a=+d.a;draft.on=draft.id&&a>=3?draft.on:suggest(a);draft.age=a;render(`[data-act=age][data-a="${d.a}"]`)},
  level(d){const l=+d.l;draft.on=draft.on.includes(l)?draft.on.filter(x=>x!==l):[...draft.on,l];render(`[data-act=level][data-l="${d.l}"]`)},
- create(){const k={...draft,nick:draft.nick.trim(),id:Date.now().toString(36)};S.kids.push(k);S.kid=k.id;if(!save()){S.kids.pop();return}draft=null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});go('ready');if(canAdd()&&!S.tipSeen)homePop()},
+ create(){const k={...draft,nick:draft.nick.trim(),id:Date.now().toString(36)};S.kids.push(k);S.kid=k.id;if(!save()){S.kids.pop();return}draft=null;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});go('ready')},
  update(){const k=S.kids.find(x=>x.id===draft.id);Object.assign(k,draft,{nick:draft.nick.trim()});save();draft=null;go('settings');toast(L(`${k.nick}’s profile is updated`,`Le profil de ${k.nick} est à jour`))},
  remove(){if(sure!=='kid'){sure='kid';return render('[data-act=remove]')}const id=draft.id;S.kids=S.kids.filter(k=>k.id!==id);S=tidy(S);save();draft=null;go(S.kids.length?'settings':'welcome')},
  open:d=>go('preview/'+d.id),again(d){again(LIB[d.id]);save();if(allowed(LIB[d.id]))go('find/'+d.id);else toast(L('This build is not in this child’s levels any more.','Ce modèle n’est plus dans les niveaux de cet enfant.'))},
@@ -278,14 +277,16 @@ const ACT={
  drop(d){if(sure!==d.n){sure=d.n;return render(`[data-act=drop][data-n="${d.n}"]`)}S.sets=S.sets.filter(s=>s.num!==d.n);open=sure='';save();render('h1')},
  'add-set'(){const {year,...s}=found.list[found.i];S.sets.unshift(s);if(!save()){S.sets.shift();return}num='';found=null;go('sets');toast(L(`Added: ${s.name}`,`Ajoutée : ${s.name}`))},
  'other-set'(){found.i++;render('h1')},
- async copy(){const t=copyText();let ok=true;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();ok=document.execCommand('copy');a.remove()}
-  did=ok?L('Copied. Now paste it somewhere safe.','C’est copié. Colle-la dans un endroit sûr.'):L('This phone did not allow the copy.','Ce téléphone n’a pas permis la copie.');render('[data-act=copy]')}
+ async copy(){const t=copyText();let ok=true;try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;($('#home').open?$('#home'):document.body).append(a);a.select();ok=document.execCommand('copy');a.remove()}
+  const no=L('This phone did not allow the copy.','Ce téléphone n’a pas permis la copie.');if($('#home').open){$('#copied').textContent=ok?L('Copied.','C’est copié.'):no;return}
+  did=ok?L('Copied. Now paste it somewhere safe.','C’est copié. Colle-la dans un endroit sûr.'):no;render('[data-act=copy]')}
 };
 function step(by){const b=cur(),pl=play(b.id),N=plan(b).steps.length,s=pl.step+by;hush();
  if(s<1){pl.step=0;save();return go('find/'+b.id)}
  pl.step=Math.min(N+1,s);if(pl.step>N&&!pl.end)pl.end=Date.now();save();
  if(pl.step>N)go('finish/'+b.id);else if(location.hash==='#/build/'+b.id)render(by>0?'[data-act=next]':'[data-act=prev]');else go('build/'+b.id)}
 // The copy keeps set numbers and lost pieces; the piece lists themselves are fetched again.
+const TAG='BRICKWISH1:';
 const copyText=()=>TAG+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({...S,sets:S.sets.map(s=>({num:s.num,lost:s.lost}))}))));
 async function restore(t){
  const bad=L('That doesn’t look like a Brick Wish copy. Nothing was changed.','Ça ne ressemble pas à une copie de Brick Wish. Rien n’a changé.');let d;
@@ -316,13 +317,9 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'){if(t.dataset.gone)t.parentNode.textContent=t.dataset.gone;else t.style.visibility='hidden'}},true);
 document.addEventListener('keydown',e=>{if(!/^#\/build\//.test(location.hash)||e.target.closest('input'))return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;const d=$('#home');if(d.open)homePop(d.dataset.asked)});
-$('#home').addEventListener('close',()=>{if(ios()&&shown)history.replaceState(null,'',shown)});
 
 // Opening the app starts at the welcome screen; a refresh in the middle of a build stays there.
 let same=false;try{same=!!sessionStorage.getItem(KEY);sessionStorage.setItem(KEY,1)}catch(e){}
-const seed=location.hash.includes(TAG)&&location.hash;
-if(!same||!location.hash||seed)history.replaceState(null,'','#/welcome');
-if(ios())$('[rel=manifest]').remove(); // its fixed start address would replace the one the icon keeps
-let empty=false;try{empty=!localStorage.getItem(KEY)}catch(e){}
-if(seed&&empty)restore(decodeURIComponent(seed)).then(m=>{render();if(!S.kids.length)toast(m)});else render();
+if(!same||!location.hash)history.replaceState(null,'','#/welcome');
+render();
 }
